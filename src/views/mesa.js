@@ -210,15 +210,18 @@ function botaoHtml(placa) {
 // Balões de recado: têm sempre o mesmo tamanho na tela (desfazem o tamanho da estatueta). Se o vão
 // entre estatuetas é mais largo que o balão (.balao3d tem 140px), cada um fica em cima da sua cabeça;
 // senão todos alinham numa linha só, alternando dois andares pela paridade do assento, com o andar
-// mais alto que o balão mais alto (10 linhas). Assim nenhum tampa o outro.
+// mais alto que o balão mais alto (10 linhas). Assim nenhum tampa o outro. Balão sem vizinho de
+// assento com balão não tem com quem brigar: fica em cima da própria cabeça (senão, sozinho, ia
+// parar no andar de cima, longe do boneco e por cima do cabeçalho da página).
 const BALAO_LARG = 150;
 const BALAO_ANDAR = 192;
 const BALAO_SOBE = 150; // da base do boneco (y0) até o pé do balão
 const COROA = 34; // o 1º tem coroa na cabeça: o balão sobe isso
-function balaoPos(L, i) {
+function balaoPos(L, i, zerados) {
   const k = tam(i);
   const y0 = (PEDESTAL[i] ?? 22) + 6;
-  if (L.est.dx / L.est.s >= BALAO_LARG) return { hy: y0 + BALAO_SOBE + (i === 0 ? COROA : 0), k };
+  const vizinho = zerados.some((m, j) => m?.recado && Math.abs(assento(j) - assento(i)) === 1);
+  if (L.est.dx / L.est.s >= BALAO_LARG || !vizinho) return { hy: y0 + BALAO_SOBE + (i === 0 ? COROA : 0), k };
   const linha = TAMANHO[0] * (PEDESTAL[0] + 6 + BALAO_SOBE + COROA); // acima da cabeça mais alta
   return { hy: (linha + parAssento(L, i) * BALAO_ANDAR) / k, k };
 }
@@ -254,10 +257,10 @@ function estatuetaCorpo(membro, i, balao = null, idCoroa = 'coroa-est') {
     + `<div class="cabeca3d" style="--hy:${y0 + 106}px">${rosto}</div>`
     + (membro?.recado && balao ? `<div class="balao3d" style="--hy:${Math.round(balao.hy)}px;--kb:${(1 / balao.k).toFixed(3)}"><span>${esc(membro.recado)}</span></div>` : '');
 }
-function estatuetaHtml(L, membro, i) {
+function estatuetaHtml(L, membro, i, zerados) {
   const [x, z, y] = slot(L, i);
   const top = i < 3 ? ' est--top' : '';
-  return obj(`est-${i}`, [x, z, -6 + (i % 5) * 3], L.est.s * tam(i), `<div class="est__corpo${top}">${estatuetaCorpo(membro, i, balaoPos(L, i))}</div>`, y, metalVars(i));
+  return obj(`est-${i}`, [x, z, -6 + (i % 5) * 3], L.est.s * tam(i), `<div class="est__corpo${top}">${estatuetaCorpo(membro, i, balaoPos(L, i, zerados))}</div>`, y, metalVars(i));
 }
 
 // Estatueta sozinha, grande, fora da mesa (o modal de quando você clica nela).
@@ -355,7 +358,7 @@ export function mountMesa(section, opts) {
     else if (opts.game && L.console) html += obj('caso-obj', L.console, L.esc.caso, casoHtml(opts.game.name, opts.front), 60 * L.esc.console);
     if (L.console) html += obj('console-obj', L.console, L.esc.console, L.tv ? videogameHtml() : consoleHtml());
     if (L.botao) html += obj('botao-obj', L.botao, L.esc.botao, botaoHtml(opts.placa ?? 'Zerei!'));
-    html += zerados.map((m, i) => estatuetaHtml(L, m, i)).join('');
+    html += zerados.map((m, i) => estatuetaHtml(L, m, i, zerados)).join('');
     if (L.tv) html += obj('tv-obj', L.tv, L.esc.tv, tvHtml(opts.tvTitulo, opts.tvTexto));
     if (L.prancheta) html += obj('prancheta-obj', L.prancheta, L.esc.prancheta, pranchetaHtml());
     if (L.controle) html += obj('controle-obj', L.controle, L.esc.console, controleHtml());
